@@ -1,0 +1,2209 @@
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/BookingController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/BookingController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/BookingController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/BookingController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,80 +1,82 @@
+-﻿using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-using System.Text.Json.Serialization;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [ApiController]
+-    [Route("api/[controller]")]
+-    public class BookingController : ControllerBase
+-    {
+-        private readonly BookingService _bookingProcessor;
+-
+-        public BookingController(BookingService bookingProcessor)
+-        {
+-            _bookingProcessor = bookingProcessor;
+-        }
+-
+-        [HttpPost("book")]
+-        public IActionResult BookTicket(BookingRequest request)
+-        {
+-            if (request == null || request.UserID <= 0 || request.EventID <= 0 || request.TicketCount <= 0)
+-            {
+-                return BadRequest("Invalid booking request.");
+-            }
+-
+-            var result = _bookingProcessor.ProcessTicketBooking(request.UserID, request.EventID, request.TicketCount);
+-            if (result == "Capacity is full. Cannot book the ticket for the event." || result == "Cannot book the event as it is already completed.")
+-            {
+-                return BadRequest(result);
+-            }
+-
+-            return Ok(result);
+-        }
+-        [HttpGet("check/{userId}/{eventId}")]
+-        public IActionResult CheckBookingStatus(int userId, int eventId)
+-        {
+-            if (userId <= 0 || eventId <= 0)
+-            {
+-                return BadRequest("Invalid user or event ID.");
+-            }
+-
+-            var status = _bookingProcessor.GetLatestBookingStatus(userId, eventId);
+-            if (status == null)
+-            {
+-                return NotFound(new { message = "No booking found for the given user and event." });
+-            }
+-
+-            return Ok(new { bookingStatus = status });
+-        }
+-
+-
+-
+-        [HttpPost("cancel")]
+-        public IActionResult CancelTicket(BookingRequest request)
+-        {
+-            if (request == null || request.UserID <= 0 || request.EventID <= 0)
+-            {
+-                return BadRequest("Invalid cancellation request.");
+-            }
+-
+-            var result = _bookingProcessor.CancelTicketBooking(request.UserID, request.EventID);
+-            if (result == "No confirmed booking found for the given user and event.")
+-            {
+-                return BadRequest(result);
+-            }
+-
+-            return Ok(result);
+-        }
+-    }
+-    public class BookingRequest
+-    {
+-        public int UserID { get; set; }
+-        public int EventID { get; set; }
+-        public int TicketCount { get; set; } // Used only for booking
+-        [JsonIgnore]
+-        public bool PaymentStatus { get; set; }
+-        [JsonIgnore]
+-        public decimal Amount { get; set; }
+-    }
+-}
++﻿using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++using System.Text.Json.Serialization;
++
++namespace EventManagementAPI.Controllers
++{
++    [ApiController]
++    [Route("api/[controller]")]
++    [Authorize]
++    public class BookingController : ControllerBase
++    {
++        private readonly BookingService _bookingProcessor;
++
++        public BookingController(BookingService bookingProcessor)
++        {
++            _bookingProcessor = bookingProcessor;
++        }
++
++        [HttpPost("book")]
++        public IActionResult BookTicket(BookingRequest request)
++        {
++            if (request == null || request.UserID <= 0 || request.EventID <= 0 || request.TicketCount <= 0)
++            {
++                return BadRequest("Invalid booking request.");
++            }
++
++            var result = _bookingProcessor.ProcessTicketBooking(request.UserID, request.EventID, request.TicketCount);
++            if (result == "Capacity is full. Cannot book the ticket for the event." || result == "Cannot book the event as it is already completed.")
++            {
++                return BadRequest(result);
++            }
++
++            return Ok(result);
++        }
++        [HttpGet("check/{userId}/{eventId}")]
++        public IActionResult CheckBookingStatus(int userId, int eventId)
++        {
++            if (userId <= 0 || eventId <= 0)
++            {
++                return BadRequest("Invalid user or event ID.");
++            }
++
++            var status = _bookingProcessor.GetLatestBookingStatus(userId, eventId);
++            if (status == null)
++            {
++                return NotFound(new { message = "No booking found for the given user and event." });
++            }
++
++            return Ok(new { bookingStatus = status });
++        }
++
++
++
++        [HttpPost("cancel")]
++        public IActionResult CancelTicket(BookingRequest request)
++        {
++            if (request == null || request.UserID <= 0 || request.EventID <= 0)
++            {
++                return BadRequest("Invalid cancellation request.");
++            }
++
++            var result = _bookingProcessor.CancelTicketBooking(request.UserID, request.EventID);
++            if (result == "No confirmed booking found for the given user and event.")
++            {
++                return BadRequest(result);
++            }
++
++            return Ok(result);
++        }
++    }
++    public class BookingRequest
++    {
++        public int UserID { get; set; }
++        public int EventID { get; set; }
++        public int TicketCount { get; set; } // Used only for booking
++        [JsonIgnore]
++        public bool PaymentStatus { get; set; }
++        [JsonIgnore]
++        public decimal Amount { get; set; }
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/CategoryController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/CategoryController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/CategoryController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/CategoryController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,53 +1,55 @@
+-﻿using EventManagementAPI.Models;
+-using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [Route("api/[controller]")]
+-    [ApiController]
+-    public class CategoriesController : ControllerBase
+-    {
+-        private readonly CategoryServices _categoryServices;
+-
+-        public CategoriesController(CategoryServices categoryServices)
+-        {
+-            _categoryServices = categoryServices;
+-        }
+-
+-        // GET: api/Categories
+-        [HttpGet]
+-        //[Authorize(Roles = "User,Organizer,Admin")]
+-        public IActionResult GetAllCategories()
+-        {
+-            var categories = _categoryServices.GetAllCategories();
+-            return Ok(categories);
+-        }
+-
+-        // GET: api/Categories/{id}
+-        [HttpGet("{id}")]
+-        //[Authorize(Roles = "User")]
+-        public IActionResult GetCategory(int id)
+-        {
+-            var category = _categoryServices.GetCategory(id);
+-            if (category == null)
+-                return NotFound();
+-
+-            return Ok(category);
+-        }
+-
+-        // POST: api/Categories
+-        [HttpPost]
+-        //[Authorize(Roles = "Organizer,Admin")]
+-        public IActionResult AddCategory([FromBody] Category category)
+-        {
+-            if (category == null || string.IsNullOrEmpty(category.CategoryName))
+-            {
+-                return BadRequest("Invalid category data.");
+-            }
+-
+-            _categoryServices.AddCategory(category);
+-            return Ok("Category added successfully.");
+-        }
+-    }
++﻿using EventManagementAPI.Models;
++using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++
++namespace EventManagementAPI.Controllers
++{
++    [Route("api/[controller]")]
++    [ApiController]
++    [Authorize]
++    public class CategoriesController : ControllerBase
++    {
++        private readonly CategoryServices _categoryServices;
++
++        public CategoriesController(CategoryServices categoryServices)
++        {
++            _categoryServices = categoryServices;
++        }
++
++        // GET: api/Categories
++        [HttpGet]
++        [Authorize(Roles = "User,Organizer,Admin")]
++        public IActionResult GetAllCategories()
++        {
++            var categories = _categoryServices.GetAllCategories();
++            return Ok(categories);
++        }
++
++        // GET: api/Categories/{id}
++        [HttpGet("{id}")]
++        [Authorize(Roles = "User")]
++        public IActionResult GetCategory(int id)
++        {
++            var category = _categoryServices.GetCategory(id);
++            if (category == null)
++                return NotFound();
++
++            return Ok(category);
++        }
++
++        // POST: api/Categories
++        [HttpPost]
++        [Authorize(Roles = "Organizer,Admin")]
++        public IActionResult AddCategory([FromBody] Category category)
++        {
++            if (category == null || string.IsNullOrEmpty(category.CategoryName))
++            {
++                return BadRequest("Invalid category data.");
++            }
++
++            _categoryServices.AddCategory(category);
++            return Ok("Category added successfully.");
++        }
++    }
+ }
+\ No newline at end of file
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/EventController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/EventController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/EventController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/EventController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,95 +1,98 @@
+-﻿// These are the namespaces we need to use features like controllers, authorization, and custom services.
+-using Microsoft.AspNetCore.Mvc; // For building web APIs
+-using Microsoft.AspNetCore.Authorization; // For restricting access based on user roles
+-using EventManagementAPI.Models.DTOs; // For using the EventDto data transfer object
+-using EventManagementAPI.Services; // For using the IEventService interface
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    // This tells ASP.NET Core that this class is an API controller.
+-    [ApiController]
+-
+-    // This sets the base URL for all endpoints in this controller to "api/events".
+-    [Route("api/events")]
+-    public class EventsController : ControllerBase
+-    {
+-        // This is a private field to hold the event service instance.
+-        private readonly IEventService _eventService;
+-
+-        // This is the constructor. ASP.NET Core will automatically inject an IEventService when creating this controller.
+-        public EventsController(IEventService eventService)
+-        {
+-            _eventService = eventService; // Save the injected service so we can use it in our methods.
+-        }
+-
+-        // This endpoint allows only Admins to create events.
+-        //[Authorize(Roles = "Admin")]
+-        [HttpPost("create")] // This handles POST requests to "api/events/create"
+-        public async Task<IActionResult> CreateEvent([FromBody] EventDto dto)
+-        {
+-            // Call the service to create the event using the data from the request body.
+-            var success = await _eventService.CreateEventAsync(dto);
+-
+-            // If creation failed, return a 400 Bad Request response.
+-            if (!success) return BadRequest("Event creation failed.");
+-
+-            // If successful, return a 200 OK response.
+-            return Ok("Event created successfully.");
+-        }
+-
+-        // This endpoint returns all events. No authorization required.
+-        [HttpGet("all")] // Handles GET requests to "api/events/all"
+-        public async Task<IActionResult> GetAllEvents()
+-        {
+-            // Get all events from the service.
+-            var events = await _eventService.GetAllEventsAsync();
+-
+-            // Return the list of events with a 200 OK response.
+-            return Ok(events);
+-        }
+-
+-        // This endpoint returns a specific event by its ID.
+-        [HttpGet("{id}")] // Handles GET requests like "api/events/5"
+-        public async Task<IActionResult> GetEventById(int id)
+-        {
+-            // Get the event with the given ID.
+-            var evnt = await _eventService.GetEventByIdAsync(id);
+-
+-            // If not found, return a 404 Not Found response.
+-            if (evnt == null) return NotFound("Event not found.");
+-
+-            // If found, return the event with a 200 OK response.
+-            return Ok(evnt);
+-        }
+-
+-        // This endpoint allows Admins to update an event.
+-        //[Authorize(Roles = "Admin")]
+-        [HttpPut("update/{id}")] // Handles PUT requests like "api/events/update/5"
+-        public async Task<IActionResult> UpdateEvent(int id, [FromBody] EventDto dto)
+-        {
+-            // Try to update the event with the given ID.
+-            var updated = await _eventService.UpdateEventAsync(id, dto);
+-
+-            // If update failed (event not found), return 404.
+-            if (!updated) return NotFound("Event not found.");
+-
+-            // If successful, return a 200 OK response.
+-            return Ok("Event updated successfully.");
+-        }
+-
+-        // This endpoint allows Admins to delete an event.
+-        //[Authorize(Roles = "Admin")]
+-        [HttpDelete("delete/{id}")] // Handles DELETE requests like "api/events/delete/5"
+-        public async Task<IActionResult> DeleteEvent(int id)
+-        {
+-            // Try to delete the event with the given ID.
+-            var deleted = await _eventService.DeleteEventAsync(id);
+-
+-            // If deletion failed (event not found), return 404.
+-            if (!deleted) return NotFound("Event not found.");
+-
+-            // If successful, return a 200 OK response.
+-            return Ok("Event deleted successfully.");
+-        }
+-    }
+-}
++﻿// These are the namespaces we need to use features like controllers, authorization, and custom services.
++using Microsoft.AspNetCore.Mvc; // For building web APIs
++using Microsoft.AspNetCore.Authorization; // For restricting access based on user roles
++using EventManagementAPI.Models.DTOs; // For using the EventDto data transfer object
++using EventManagementAPI.Services; // For using the IEventService interface
++
++namespace EventManagementAPI.Controllers
++{
++    // This tells ASP.NET Core that this class is an API controller.
++    [ApiController]
++
++    // This sets the base URL for all endpoints in this controller to "api/events".
++    [Route("api/events")]
++    [Authorize]
++    public class EventsController : ControllerBase
++    {
++        // This is a private field to hold the event service instance.
++        private readonly IEventService _eventService;
++
++        // This is the constructor. ASP.NET Core will automatically inject an IEventService when creating this controller.
++        public EventsController(IEventService eventService)
++        {
++            _eventService = eventService; // Save the injected service so we can use it in our methods.
++        }
++
++        // This endpoint allows only Admins to create events.
++        [Authorize(Roles = "Admin")]
++        [HttpPost("create")] // This handles POST requests to "api/events/create"
++        public async Task<IActionResult> CreateEvent([FromBody] EventDto dto)
++        {
++            // Call the service to create the event using the data from the request body.
++            var success = await _eventService.CreateEventAsync(dto);
++
++            // If creation failed, return a 400 Bad Request response.
++            if (!success) return BadRequest("Event creation failed.");
++
++            // If successful, return a 200 OK response.
++            return Ok("Event created successfully.");
++        }
++
++        // This endpoint returns all events. No authorization required.
++        [AllowAnonymous]
++        [HttpGet("all")] // Handles GET requests to "api/events/all"
++        public async Task<IActionResult> GetAllEvents()
++        {
++            // Get all events from the service.
++            var events = await _eventService.GetAllEventsAsync();
++
++            // Return the list of events with a 200 OK response.
++            return Ok(events);
++        }
++
++        // This endpoint returns a specific event by its ID.
++        [AllowAnonymous]
++        [HttpGet("{id}")] // Handles GET requests like "api/events/5"
++        public async Task<IActionResult> GetEventById(int id)
++        {
++            // Get the event with the given ID.
++            var evnt = await _eventService.GetEventByIdAsync(id);
++
++            // If not found, return a 404 Not Found response.
++            if (evnt == null) return NotFound("Event not found.");
++
++            // If found, return the event with a 200 OK response.
++            return Ok(evnt);
++        }
++
++        // This endpoint allows Admins to update an event.
++        [Authorize(Roles = "Admin")]
++        [HttpPut("update/{id}")] // Handles PUT requests like "api/events/update/5"
++        public async Task<IActionResult> UpdateEvent(int id, [FromBody] EventDto dto)
++        {
++            // Try to update the event with the given ID.
++            var updated = await _eventService.UpdateEventAsync(id, dto);
++
++            // If update failed (event not found), return 404.
++            if (!updated) return NotFound("Event not found.");
++
++            // If successful, return a 200 OK response.
++            return Ok("Event updated successfully.");
++        }
++
++        // This endpoint allows Admins to delete an event.
++        [Authorize(Roles = "Admin")]
++        [HttpDelete("delete/{id}")] // Handles DELETE requests like "api/events/delete/5"
++        public async Task<IActionResult> DeleteEvent(int id)
++        {
++            // Try to delete the event with the given ID.
++            var deleted = await _eventService.DeleteEventAsync(id);
++
++            // If deletion failed (event not found), return 404.
++            if (!deleted) return NotFound("Event not found.");
++
++            // If successful, return a 200 OK response.
++            return Ok("Event deleted successfully.");
++        }
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackCheckController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackCheckController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackCheckController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackCheckController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,105 +1,107 @@
+-﻿using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [ApiController]
+-    [Route("api/feedback-check")]
+-    public class FeedbackCheckController : ControllerBase
+-    {
+-        private readonly FeedbackService _feedbackService;
+-
+-        public FeedbackCheckController(FeedbackService feedbackService)
+-        {
+-            _feedbackService = feedbackService;
+-        }
+-
+-        [HttpGet("user/{userId}/event/{eventId}")]
+-        //[Authorize]
+-        public IActionResult CheckUserFeedbackForEvent(int userId, int eventId)
+-        {
+-            if (userId <= 0 || eventId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
+-            }
+-
+-            // First check if user has booked the event
+-            var hasBookedEvent = _feedbackService.IsEventBookedByUser(userId, eventId);
+-            if (!hasBookedEvent)
+-            {
+-                return BadRequest(new
+-                {
+-                    message = "User has not booked this event.",
+-                    hasGivenFeedback = false,
+-                    canGiveFeedback = false,
+-                    reason = "Event not booked"
+-                });
+-            }
+-
+-            // Get ticket ID for the user and event
+-            var ticketId = _feedbackService.GetTicketIdByUserAndEvent(userId, eventId);
+-            if (ticketId == null)
+-            {
+-                return NotFound(new
+-                {
+-                    message = "No ticket found for this user and event.",
+-                    hasGivenFeedback = false,
+-                    canGiveFeedback = false,
+-                    reason = "Ticket not found"
+-                });
+-            }
+-
+-            // Check if feedback already exists for this ticket
+-            var hasGivenFeedback = _feedbackService.FeedbackExistsByTicketId(ticketId.Value);
+-
+-            return Ok(new
+-            {
+-                userId = userId,
+-                eventId = eventId,
+-                ticketId = ticketId.Value,
+-                hasGivenFeedback = hasGivenFeedback,
+-                canGiveFeedback = !hasGivenFeedback, // Can give feedback only if not already given
+-                message = hasGivenFeedback ? "Feedback already submitted for this event." : "User can submit feedback for this event."
+-            });
+-        }
+-
+-        [HttpGet("ticket/{ticketId}/status")]
+-        //[Authorize]
+-        public IActionResult CheckFeedbackByTicketId(int ticketId)
+-        {
+-            if (ticketId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
+-            }
+-
+-            var feedbackExists = _feedbackService.FeedbackExistsByTicketId(ticketId);
+-
+-            return Ok(new
+-            {
+-                ticketId = ticketId,
+-                hasGivenFeedback = feedbackExists,
+-                canGiveFeedback = !feedbackExists,
+-                message = feedbackExists ? "Feedback already exists for this ticket." : "No feedback found for this ticket."
+-            });
+-        }
+-
+-        [HttpGet("user/{userId}/all-feedback-status")]
+-        //[Authorize]
+-        public IActionResult GetAllUserFeedbackStatus(int userId)
+-        {
+-            if (userId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid user ID. User ID must be a positive integer." });
+-            }
+-
+-            var feedbackStatus = _feedbackService.GetUserFeedbackStatusForAllEvents(userId);
+-
+-            if (feedbackStatus == null || !feedbackStatus.Any())
+-            {
+-                return NotFound(new { message = "No booking history found for this user." });
+-            }
+-
+-            return Ok(feedbackStatus);
+-        }
+-    }
+-}
++﻿using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++
++namespace EventManagementAPI.Controllers
++{
++    [ApiController]
++    [Route("api/feedback-check")]
++    [Authorize]
++    public class FeedbackCheckController : ControllerBase
++    {
++        private readonly FeedbackService _feedbackService;
++
++        public FeedbackCheckController(FeedbackService feedbackService)
++        {
++            _feedbackService = feedbackService;
++        }
++
++        [HttpGet("user/{userId}/event/{eventId}")]
++        [Authorize]
++        public IActionResult CheckUserFeedbackForEvent(int userId, int eventId)
++        {
++            if (userId <= 0 || eventId <= 0)
++            {
++                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
++            }
++
++            // First check if user has booked the event
++            var hasBookedEvent = _feedbackService.IsEventBookedByUser(userId, eventId);
++            if (!hasBookedEvent)
++            {
++                return BadRequest(new
++                {
++                    message = "User has not booked this event.",
++                    hasGivenFeedback = false,
++                    canGiveFeedback = false,
++                    reason = "Event not booked"
++                });
++            }
++
++            // Get ticket ID for the user and event
++            var ticketId = _feedbackService.GetTicketIdByUserAndEvent(userId, eventId);
++            if (ticketId == null)
++            {
++                return NotFound(new
++                {
++                    message = "No ticket found for this user and event.",
++                    hasGivenFeedback = false,
++                    canGiveFeedback = false,
++                    reason = "Ticket not found"
++                });
++            }
++
++            // Check if feedback already exists for this ticket
++            var hasGivenFeedback = _feedbackService.FeedbackExistsByTicketId(ticketId.Value);
++
++            return Ok(new
++            {
++                userId = userId,
++                eventId = eventId,
++                ticketId = ticketId.Value,
++                hasGivenFeedback = hasGivenFeedback,
++                canGiveFeedback = !hasGivenFeedback, // Can give feedback only if not already given
++                message = hasGivenFeedback ? "Feedback already submitted for this event." : "User can submit feedback for this event."
++            });
++        }
++
++        [HttpGet("ticket/{ticketId}/status")]
++        [Authorize]
++        public IActionResult CheckFeedbackByTicketId(int ticketId)
++        {
++            if (ticketId <= 0)
++            {
++                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
++            }
++
++            var feedbackExists = _feedbackService.FeedbackExistsByTicketId(ticketId);
++
++            return Ok(new
++            {
++                ticketId = ticketId,
++                hasGivenFeedback = feedbackExists,
++                canGiveFeedback = !feedbackExists,
++                message = feedbackExists ? "Feedback already exists for this ticket." : "No feedback found for this ticket."
++            });
++        }
++
++        [HttpGet("user/{userId}/all-feedback-status")]
++        [Authorize]
++        public IActionResult GetAllUserFeedbackStatus(int userId)
++        {
++            if (userId <= 0)
++            {
++                return BadRequest(new { message = "Invalid user ID. User ID must be a positive integer." });
++            }
++
++            var feedbackStatus = _feedbackService.GetUserFeedbackStatusForAllEvents(userId);
++
++            if (feedbackStatus == null || !feedbackStatus.Any())
++            {
++                return NotFound(new { message = "No booking history found for this user." });
++            }
++
++            return Ok(feedbackStatus);
++        }
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/FeedbackController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,121 +1,123 @@
+-﻿using EventManagementAPI.Models;
+-using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-using static EventManagementAPI.Services.FeedbackService;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [Route("api/[controller]")]
+-    [ApiController]
+-    public class FeedbackController : ControllerBase
+-    {
+-        private readonly FeedbackService _feedbackService;
+-
+-        // Constructor Injection
+-        public FeedbackController(FeedbackService feedbackService)
+-        {
+-            _feedbackService = feedbackService;
+-        }
+-
+-        
+-        [HttpGet("Get-feedbacks-by-eventid/{eventid:int}")]
+-        public IActionResult GetFeedbacks([FromRoute] int eventid)
+-        {
+-            if (eventid <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid event ID. Event ID must be a positive integer." });
+-            }
+-
+-            var feedbacks = _feedbackService.ViewFeedbacksWithUserNames(eventid);
+-            if (feedbacks == null || feedbacks.Count == 0)
+-            {
+-                return NotFound(new { message = "No feedbacks found for the given event ID." });
+-            }
+-
+-            return Ok(feedbacks);
+-        }
+-
+-        [HttpGet("{feedbackId}")]
+-        public ActionResult<object> GetFeedbackById(int feedbackId)
+-        {
+-            var feedbackDetails = _feedbackService.GetFeedbackByIdWithUserName(feedbackId);
+-            if (feedbackDetails == null)
+-            {
+-                return NotFound(new { message = "Feedback not found." });
+-            }
+-            return Ok(feedbackDetails);
+-        }
+-
+-
+-        //[Authorize(Policy = "UserOnly")]
+-        [HttpPost("Add-feedbacks-by-Ticketid")]
+-        public IActionResult AddFeedback( FeedbackDTO feedback, int userid, int ticketid)
+-        {
+-            Event e = new Event();
+-            if (DateTime.UtcNow < e.EndDate)
+-            {
+-                return BadRequest("The event is ongoing");
+-            }
+-
+-            _feedbackService.AddFeedback(feedback, userid, ticketid);
+-            return Ok(new { message = "Feedback added successfully" });
+-        }
+-        [HttpGet("ticket/{userId}/{eventId}")]
+-        public ActionResult<int> GetTicketIdByUserAndEvent(int userId, int eventId)
+-        {
+-            var ticketId = _feedbackService.GetTicketIdByUserAndEvent(userId, eventId);
+-            if (ticketId == null)
+-            {
+-                return NotFound(new { message = "No ticket found for the specified user and event." });
+-            }
+-            return Ok(ticketId);
+-        }
+-
+-
+-        //[Authorize(Policy = "UserOnly")]
+-        [HttpGet("average-rating/{eventId}")]
+-        public IActionResult GetAverageRating(int eventId)
+-        {
+-            var averageRating = _feedbackService.GetAverageRating(eventId);
+-            return Ok(new { averageRating });
+-        }
+-
+-        //[Authorize]
+-        [HttpGet("rating-counts/{eventId}")]
+-        public IActionResult GetRatingCounts(int eventId)
+-        {
+-            var ratingCounts = _feedbackService.GetRatingCounts(eventId);
+-            return Ok(ratingCounts);
+-        }
+-
+-        //[Authorize(Policy = "UserOnly")]
+-        [HttpDelete("{feedbackId}")]
+-        public IActionResult DeleteFeedback(int feedbackId, int eventid)
+-        {
+-            var result = _feedbackService.DeleteFeedbacks(feedbackId, eventid);
+-            return Ok(result);
+-        }
+-        [HttpGet("is-event-booked/{userId}/{eventId}")]
+-        public IActionResult IsEventBooked(int userId, int eventId)
+-        {
+-            if (userId <= 0 || eventId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
+-            }
+-
+-            var isBooked = _feedbackService.IsEventBookedByUser(userId, eventId);
+-            return Ok(new { isBooked });
+-        }
+-        [HttpGet("feedback-status/{ticketId}")]
+-        public IActionResult GetFeedbackStatus(int ticketId)
+-        {
+-            if (ticketId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
+-            }
+-
+-            var feedbackExists = _feedbackService.FeedbackExistsByTicketId(ticketId);
+-            return Ok(new { feedbackExists });
+-        }
+-    }
+-}
++﻿using EventManagementAPI.Models;
++using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++using static EventManagementAPI.Services.FeedbackService;
++
++namespace EventManagementAPI.Controllers
++{
++    [Route("api/[controller]")]
++    [ApiController]
++    [Authorize]
++    public class FeedbackController : ControllerBase
++    {
++        private readonly FeedbackService _feedbackService;
++
++        // Constructor Injection
++        public FeedbackController(FeedbackService feedbackService)
++        {
++            _feedbackService = feedbackService;
++        }
++
++        
++        [HttpGet("Get-feedbacks-by-eventid/{eventid:int}")]
++        public IActionResult GetFeedbacks([FromRoute] int eventid)
++        {
++            if (eventid <= 0)
++            {
++                return BadRequest(new { message = "Invalid event ID. Event ID must be a positive integer." });
++            }
++
++            var feedbacks = _feedbackService.ViewFeedbacksWithUserNames(eventid);
++            if (feedbacks == null || feedbacks.Count == 0)
++            {
++                return NotFound(new { message = "No feedbacks found for the given event ID." });
++            }
++
++            return Ok(feedbacks);
++        }
++
++        [HttpGet("{feedbackId}")]
++        public ActionResult<object> GetFeedbackById(int feedbackId)
++        {
++            var feedbackDetails = _feedbackService.GetFeedbackByIdWithUserName(feedbackId);
++            if (feedbackDetails == null)
++            {
++                return NotFound(new { message = "Feedback not found." });
++            }
++            return Ok(feedbackDetails);
++        }
++
++
++        [Authorize(Roles = "User")]
++        [HttpPost("Add-feedbacks-by-Ticketid")]
++        public IActionResult AddFeedback( FeedbackDTO feedback, int userid, int ticketid)
++        {
++            Event e = new Event();
++            if (DateTime.UtcNow < e.EndDate)
++            {
++                return BadRequest("The event is ongoing");
++            }
++
++            _feedbackService.AddFeedback(feedback, userid, ticketid);
++            return Ok(new { message = "Feedback added successfully" });
++        }
++        [HttpGet("ticket/{userId}/{eventId}")]
++        public ActionResult<int> GetTicketIdByUserAndEvent(int userId, int eventId)
++        {
++            var ticketId = _feedbackService.GetTicketIdByUserAndEvent(userId, eventId);
++            if (ticketId == null)
++            {
++                return NotFound(new { message = "No ticket found for the specified user and event." });
++            }
++            return Ok(ticketId);
++        }
++
++
++        [Authorize(Roles = "User")]
++        [HttpGet("average-rating/{eventId}")]
++        public IActionResult GetAverageRating(int eventId)
++        {
++            var averageRating = _feedbackService.GetAverageRating(eventId);
++            return Ok(new { averageRating });
++        }
++
++        [Authorize]
++        [HttpGet("rating-counts/{eventId}")]
++        public IActionResult GetRatingCounts(int eventId)
++        {
++            var ratingCounts = _feedbackService.GetRatingCounts(eventId);
++            return Ok(ratingCounts);
++        }
++
++        [Authorize(Roles = "User")]
++        [HttpDelete("{feedbackId}")]
++        public IActionResult DeleteFeedback(int feedbackId, int eventid)
++        {
++            var result = _feedbackService.DeleteFeedbacks(feedbackId, eventid);
++            return Ok(result);
++        }
++        [HttpGet("is-event-booked/{userId}/{eventId}")]
++        public IActionResult IsEventBooked(int userId, int eventId)
++        {
++            if (userId <= 0 || eventId <= 0)
++            {
++                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
++            }
++
++            var isBooked = _feedbackService.IsEventBookedByUser(userId, eventId);
++            return Ok(new { isBooked });
++        }
++        [HttpGet("feedback-status/{ticketId}")]
++        public IActionResult GetFeedbackStatus(int ticketId)
++        {
++            if (ticketId <= 0)
++            {
++                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
++            }
++
++            var feedbackExists = _feedbackService.FeedbackExistsByTicketId(ticketId);
++            return Ok(new { feedbackExists });
++        }
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/LocationController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/LocationController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/LocationController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/LocationController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,62 +1,67 @@
+-﻿using EventManagementAPI.Models;
+-using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [Route("api/[controller]")]
+-    [ApiController]
+-    public class LocationController : ControllerBase
+-    {
+-        private readonly LocationService _locationService;
+-
+-        public LocationController(LocationService locationService)
+-        {
+-            _locationService = locationService;
+-        }
+-
+-        [HttpGet]
+-        public ActionResult<IEnumerable<Location>> GetLocations()
+-        {
+-            var locations = _locationService.GetLocationDetails();
+-            return Ok(locations);
+-        }
+-        [HttpPost]
+-        public ActionResult AddLocation(Location location)
+-        {
+-            _locationService.EnterLocationDetails(location);
+-            return CreatedAtAction(nameof(GetLocationById), new { id = location.LocationID }, location);
+-        }
+-        [HttpGet("{id}")]
+-        public ActionResult<Location> GetLocationById(int id)
+-        {
+-            var location = _locationService.GetLocationDetails().FirstOrDefault(l => l.LocationID == id);
+-            if (location == null)
+-            {
+-                return NotFound();
+-            }
+-            return Ok(location);
+-        }
+-        [HttpPut("{id}")]
+-        public ActionResult EditLocation(int id, [FromBody] Location location)
+-        {
+-            if (id != location.LocationID)
+-            {
+-                return BadRequest();
+-            }
+-            _locationService.UpdateLocationDetails(location, id);
+-            return NoContent();
+-        }
+-        [HttpDelete("{id}")]
+-        public ActionResult DeleteLocation(int id)
+-        {
+-            var location = _locationService.GetLocationDetails().FirstOrDefault(l => l.LocationID == id);
+-            if (location == null)
+-            {
+-                return NotFound();
+-            }
+-            _locationService.RemoveLocationDetails(id);
+-            return NoContent();
+-        }
+-    }
++﻿using EventManagementAPI.Models;
++using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++
++namespace EventManagementAPI.Controllers
++{
++    [Route("api/[controller]")]
++    [ApiController]
++    [Authorize]
++    public class LocationController : ControllerBase
++    {
++        private readonly LocationService _locationService;
++
++        public LocationController(LocationService locationService)
++        {
++            _locationService = locationService;
++        }
++
++        [HttpGet]
++        public ActionResult<IEnumerable<Location>> GetLocations()
++        {
++            var locations = _locationService.GetLocationDetails();
++            return Ok(locations);
++        }
++        [HttpPost]
++        [Authorize(Roles = "Admin")]
++        public ActionResult AddLocation(Location location)
++        {
++            _locationService.EnterLocationDetails(location);
++            return CreatedAtAction(nameof(GetLocationById), new { id = location.LocationID }, location);
++        }
++        [HttpGet("{id}")]
++        public ActionResult<Location> GetLocationById(int id)
++        {
++            var location = _locationService.GetLocationDetails().FirstOrDefault(l => l.LocationID == id);
++            if (location == null)
++            {
++                return NotFound();
++            }
++            return Ok(location);
++        }
++        [HttpPut("{id}")]
++        [Authorize(Roles = "Admin")]
++        public ActionResult EditLocation(int id, [FromBody] Location location)
++        {
++            if (id != location.LocationID)
++            {
++                return BadRequest();
++            }
++            _locationService.UpdateLocationDetails(location, id);
++            return NoContent();
++        }
++        [HttpDelete("{id}")]
++        [Authorize(Roles = "Admin")]
++        public ActionResult DeleteLocation(int id)
++        {
++            var location = _locationService.GetLocationDetails().FirstOrDefault(l => l.LocationID == id);
++            if (location == null)
++            {
++                return NotFound();
++            }
++            _locationService.RemoveLocationDetails(id);
++            return NoContent();
++        }
++    }
+ }
+\ No newline at end of file
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/NotificationController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/NotificationController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/NotificationController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/NotificationController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,36 +1,38 @@
+-﻿using EventManagementAPI.Services;
+-//using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [ApiController]
+-    [Route("api/[controller]")]
+-    public class NotificationController : ControllerBase
+-    {
+-        private readonly NotificationServices _notificationServices;
+-
+-        public NotificationController(NotificationServices notificationServices)
+-        {
+-            _notificationServices = notificationServices;
+-        }
+-
+-        [HttpGet("user/{userId}")]
+-        public IActionResult GetNotificationsByUserId(int userId)
+-        {
+-            if (userId <= 0)
+-            {
+-                return BadRequest("Invalid user ID.");
+-            }
+-
+-            var notifications = _notificationServices.GetNotificationsByUserId(userId);
+-            if (notifications == null || !notifications.Any())
+-            {
+-                return NotFound(new { message = "No notifications found for the given user." });
+-            }
+-
+-            return Ok(notifications);
+-        }
+-    }
+-
+-}
++﻿using EventManagementAPI.Services;
++//using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++
++namespace EventManagementAPI.Controllers
++{
++    [ApiController]
++    [Route("api/[controller]")]
++    [Authorize]
++    public class NotificationController : ControllerBase
++    {
++        private readonly NotificationServices _notificationServices;
++
++        public NotificationController(NotificationServices notificationServices)
++        {
++            _notificationServices = notificationServices;
++        }
++
++        [HttpGet("user/{userId}")]
++        public IActionResult GetNotificationsByUserId(int userId)
++        {
++            if (userId <= 0)
++            {
++                return BadRequest("Invalid user ID.");
++            }
++
++            var notifications = _notificationServices.GetNotificationsByUserId(userId);
++            if (notifications == null || !notifications.Any())
++            {
++                return NotFound(new { message = "No notifications found for the given user." });
++            }
++
++            return Ok(notifications);
++        }
++    }
++
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/TicketController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/TicketController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/TicketController.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/TicketController.cs	2026-08-05 07:05:13.721968901 +0000
+@@ -1,88 +1,90 @@
+-﻿using EventManagementAPI.Services;
+-using Microsoft.AspNetCore.Mvc;
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    [ApiController]
+-    [Route("api/[controller]")]
+-    public class TicketController : ControllerBase
+-    {
+-        private readonly ITicketService _ticketService;
+-
+-        public TicketController(ITicketService ticketService)
+-        {
+-            _ticketService = ticketService;
+-        }
+-
+-        [HttpGet("all-details")]
+-        //[Authorize(Roles = "Admin")]
+-        public async Task<IActionResult> GetAllTicketDetails()
+-        {
+-            var tickets = await _ticketService.GetAllTicketDetailsAsync();
+-
+-            if (tickets == null || !tickets.Any())
+-            {
+-                return NotFound(new { message = "No tickets found." });
+-            }
+-
+-            return Ok(tickets);
+-        }
+-
+-        [HttpGet("user/{userId}")]
+-        //[Authorize]
+-        public async Task<IActionResult> GetTicketsByUserId(int userId)
+-        {
+-            if (userId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid user ID. User ID must be a positive integer." });
+-            }
+-
+-            var tickets = await _ticketService.GetTicketsByUserIdAsync(userId);
+-
+-            if (tickets == null || !tickets.Any())
+-            {
+-                return NotFound(new { message = "No tickets found for the specified user." });
+-            }
+-
+-            return Ok(tickets);
+-        }
+-
+-        [HttpGet("{ticketId}")]
+-        //[Authorize]
+-        public async Task<IActionResult> GetTicketById(int ticketId)
+-        {
+-            if (ticketId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
+-            }
+-
+-            var ticket = await _ticketService.GetTicketByIdAsync(ticketId);
+-
+-            if (ticket == null)
+-            {
+-                return NotFound(new { message = "Ticket not found." });
+-            }
+-
+-            return Ok(ticket);
+-        }
+-
+-        [HttpGet("is-booked/{userId}/{eventId}")]
+-        //[Authorize]
+-        public async Task<IActionResult> IsTicketBooked(int userId, int eventId)
+-        {
+-            if (userId <= 0 || eventId <= 0)
+-            {
+-                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
+-            }
+-
+-            var isBooked = await _ticketService.IsTicketBookedAsync(userId, eventId);
+-
+-            return Ok(new
+-            {
+-                userId = userId,
+-                eventId = eventId,
+-                isBooked = isBooked
+-            });
+-        }
+-    }
+-}
++﻿using EventManagementAPI.Services;
++using Microsoft.AspNetCore.Authorization;
++using Microsoft.AspNetCore.Mvc;
++
++namespace EventManagementAPI.Controllers
++{
++    [ApiController]
++    [Route("api/[controller]")]
++    [Authorize]
++    public class TicketController : ControllerBase
++    {
++        private readonly ITicketService _ticketService;
++
++        public TicketController(ITicketService ticketService)
++        {
++            _ticketService = ticketService;
++        }
++
++        [HttpGet("all-details")]
++        [Authorize(Roles = "Admin")]
++        public async Task<IActionResult> GetAllTicketDetails()
++        {
++            var tickets = await _ticketService.GetAllTicketDetailsAsync();
++
++            if (tickets == null || !tickets.Any())
++            {
++                return NotFound(new { message = "No tickets found." });
++            }
++
++            return Ok(tickets);
++        }
++
++        [HttpGet("user/{userId}")]
++        [Authorize]
++        public async Task<IActionResult> GetTicketsByUserId(int userId)
++        {
++            if (userId <= 0)
++            {
++                return BadRequest(new { message = "Invalid user ID. User ID must be a positive integer." });
++            }
++
++            var tickets = await _ticketService.GetTicketsByUserIdAsync(userId);
++
++            if (tickets == null || !tickets.Any())
++            {
++                return NotFound(new { message = "No tickets found for the specified user." });
++            }
++
++            return Ok(tickets);
++        }
++
++        [HttpGet("{ticketId}")]
++        [Authorize]
++        public async Task<IActionResult> GetTicketById(int ticketId)
++        {
++            if (ticketId <= 0)
++            {
++                return BadRequest(new { message = "Invalid ticket ID. Ticket ID must be a positive integer." });
++            }
++
++            var ticket = await _ticketService.GetTicketByIdAsync(ticketId);
++
++            if (ticket == null)
++            {
++                return NotFound(new { message = "Ticket not found." });
++            }
++
++            return Ok(ticket);
++        }
++
++        [HttpGet("is-booked/{userId}/{eventId}")]
++        [Authorize]
++        public async Task<IActionResult> IsTicketBooked(int userId, int eventId)
++        {
++            if (userId <= 0 || eventId <= 0)
++            {
++                return BadRequest(new { message = "Invalid user ID or event ID. Both must be positive integers." });
++            }
++
++            var isBooked = await _ticketService.IsTicketBookedAsync(userId, eventId);
++
++            return Ok(new
++            {
++                userId = userId,
++                eventId = eventId,
++                isBooked = isBooked
++            });
++        }
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/UsersController.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/UsersController.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Controllers/UsersController.cs	2025-07-25 08:48:48.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Controllers/UsersController.cs	2026-08-05 07:05:27.749969570 +0000
+@@ -1,143 +1,164 @@
+-﻿// These lines import necessary features from ASP.NET Core and your project.
+-using Microsoft.AspNetCore.Mvc; // Enables building web APIs
+-using Microsoft.AspNetCore.Authorization; // Enables role-based access control
+-using EventManagementAPI.Models.DTOs; // Imports data transfer objects like UserRegisterDto and UserLoginDto
+-using EventManagementAPI.Services; // Imports services like IUserService and TokenService
+-
+-namespace EventManagementAPI.Controllers
+-{
+-    // Marks this class as an API controller
+-    [ApiController]
+-
+-    // Sets the base route for this controller to "api/users"
+-    [Route("api/users")]
+-    public class UsersController : ControllerBase
+-    {
+-        private readonly IUserService _userService;
+-        private readonly TokenService _tokenService;
+-
+-        public UsersController(IUserService userService, TokenService tokenService)
+-        {
+-            _userService = userService;
+-            _tokenService = tokenService;
+-        }
+-
+-        [HttpPost("register-user")]
+-        public async Task<IActionResult> RegisterUser([FromBody] UserRegisterDto dto)
+-        {
+-            dto.Role = "User";
+-            var success = await _userService.RegisterUserAsync(dto);
+-            if (!success) return Conflict("User already exists.");
+-            return Ok("User registered successfully.");
+-        }
+-
+-        [HttpPost("register-admin")]
+-        //[Authorize(Roles = "Admin")]
+-        public async Task<IActionResult> RegisterAdmin([FromBody] UserRegisterDto dto)
+-        {
+-            dto.Role = "Admin";
+-            var success = await _userService.RegisterUserAsync(dto);
+-            if (!success) return Conflict("Admin already exists.");
+-            return Ok("Admin registered successfully.");
+-        }
+-
+-        [HttpPost("login")]
+-        public async Task<IActionResult> Login([FromBody] UserLoginDto dto)
+-        {
+-            var user = await _userService.LoginUserAsync(dto.Email, dto.Password);
+-            if (user == null) return Unauthorized("Invalid credentials.");
+-            var token = _tokenService.CreateToken(user);
+-            return Ok(new { Message = "Login successful", Token = token, Role = user.Role });
+-
+-
+-            //var token = _tokenService.CreateToken(user);
+-            //return Ok(new { Message = "Login successful", Token = token, Role = user.Role });
+-        }
+-
+-        [HttpPut("update-self/{id}")]
+-        //[Authorize]
+-        public async Task<IActionResult> UpdateSelf(int id, [FromBody] UserRegisterDto dto)
+-        {
+-            var updated = await _userService.UpdateSelfAsync(id, dto);
+-            if (!updated) return NotFound("User not found.");
+-            return Ok("User profile updated successfully.");
+-        }
+-
+-        [HttpPut("update-user/{id}")]
+-        //[Authorize(Roles = "Admin")]
+-        public async Task<IActionResult> UpdateUserByAdmin(int id, [FromBody] UserRegisterDto dto)
+-        {
+-            var updated = await _userService.UpdateUserAsync(id, dto);
+-            if (!updated) return NotFound("User not found.");
+-            return Ok("User updated by admin.");
+-        }
+-
+-        // Endpoint for Admins to get a list of all users
+-        //[Authorize(Roles = "Admin")] // Only Admins can access this
+-        [HttpGet("all")] // Handles GET requests to "api/users/all"
+-        public async Task<IActionResult> GetAllUsers()
+-        {
+-            // Get all users from the service
+-            var users = await _userService.GetAllUsersAsync();
+-
+-            // Return the list of users
+-            return Ok(users);
+-        }
+-
+-        // Endpoint for Admins to delete a user
+-        //[Authorize(Roles = "Admin")] // Only Admins can access this
+-        [HttpDelete("delete/{id}")] // Handles DELETE requests to "api/users/delete/{id}"
+-        public async Task<IActionResult> DeleteUser(int id)
+-        {
+-            // Try to delete the user with the given ID
+-            var deleted = await _userService.DeleteUserAsync(id);
+-
+-            // If deletion fails, return 404 Not Found
+-            if (!deleted) return NotFound("User not found.");
+-
+-            // If successful, return 200 OK
+-            return Ok("User deleted successfully.");
+-        }
+-        // Add these methods to your UsersController class
+-
+-        [HttpGet("details/{id}")]
+-        //[Authorize]
+-        public async Task<IActionResult> GetUserDetails(int id)
+-        {
+-            var user = await _userService.GetUserByIdAsync(id);
+-            if (user == null) return NotFound("User not found.");
+-
+-            var userDetails = new
+-            {
+-                UserID = user.UserID,
+-                Name = user.Name,
+-                Email = user.Email,
+-                ContactNumber = user.ContactNumber,
+-                Role = user.Role
+-            };
+-
+-            return Ok(userDetails);
+-        }
+-
+-        [HttpPut("edit-details/{id}")]
+-        //[Authorize]
+-        public async Task<IActionResult> EditUserDetails(int id, [FromBody] EditUserDetailsDto dto)
+-        {
+-            if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.ContactNumber))
+-            {
+-                return BadRequest("Name and Contact Number are required.");
+-            }
+-
+-            var updated = await _userService.UpdateUserDetailsAsync(id, dto.Name, dto.ContactNumber);
+-            if (!updated) return NotFound("User not found.");
+-
+-            return Ok("User details updated successfully.");
+-        }
+-
+-
+-
+-
+-
+-
+-    }
+-}
++﻿// These lines import necessary features from ASP.NET Core and your project.
++using Microsoft.AspNetCore.Mvc; // Enables building web APIs
++using Microsoft.AspNetCore.Authorization; // Enables role-based access control
++using EventManagementAPI.Models.DTOs; // Imports data transfer objects like UserRegisterDto and UserLoginDto
++using EventManagementAPI.Services; // Imports services like IUserService and TokenService
++using System.Security.Claims;
++
++namespace EventManagementAPI.Controllers
++{
++    // Marks this class as an API controller
++    [ApiController]
++
++    // Sets the base route for this controller to "api/users"
++    [Route("api/users")]
++    [Authorize]
++    public class UsersController : ControllerBase
++    {
++        private readonly IUserService _userService;
++        private readonly TokenService _tokenService;
++
++        public UsersController(IUserService userService, TokenService tokenService)
++        {
++            _userService = userService;
++            _tokenService = tokenService;
++        }
++
++        private bool IsSelfOrAdmin(int userId)
++        {
++            if (User.IsInRole("Admin")) return true;
++            var callerId = User.FindFirstValue(ClaimTypes.NameIdentifier);
++            return int.TryParse(callerId, out var id) && id == userId;
++        }
++
++        [AllowAnonymous]
++        [HttpPost("register-user")]
++        public async Task<IActionResult> RegisterUser([FromBody] UserRegisterDto dto)
++        {
++            dto.Role = "User";
++            var success = await _userService.RegisterUserAsync(dto);
++            if (!success) return Conflict("User already exists.");
++            return Ok("User registered successfully.");
++        }
++
++        [HttpPost("register-admin")]
++        [Authorize(Roles = "Admin")]
++        public async Task<IActionResult> RegisterAdmin([FromBody] UserRegisterDto dto)
++        {
++            dto.Role = "Admin";
++            var success = await _userService.RegisterUserAsync(dto);
++            if (!success) return Conflict("Admin already exists.");
++            return Ok("Admin registered successfully.");
++        }
++
++        [AllowAnonymous]
++        [HttpPost("login")]
++        public async Task<IActionResult> Login([FromBody] UserLoginDto dto)
++        {
++            var user = await _userService.LoginUserAsync(dto.Email, dto.Password);
++            if (user == null) return Unauthorized("Invalid credentials.");
++            var token = _tokenService.CreateToken(user);
++            return Ok(new { Message = "Login successful", Token = token, Role = user.Role });
++
++
++            //var token = _tokenService.CreateToken(user);
++            //return Ok(new { Message = "Login successful", Token = token, Role = user.Role });
++        }
++
++        [HttpPut("update-self/{id}")]
++        [Authorize]
++        public async Task<IActionResult> UpdateSelf(int id, [FromBody] UserRegisterDto dto)
++        {
++            if (!IsSelfOrAdmin(id)) return Forbid();
++            var updated = await _userService.UpdateSelfAsync(id, dto);
++            if (!updated) return NotFound("User not found.");
++            return Ok("User profile updated successfully.");
++        }
++
++        [HttpPut("update-user/{id}")]
++        [Authorize(Roles = "Admin")]
++        public async Task<IActionResult> UpdateUserByAdmin(int id, [FromBody] UserRegisterDto dto)
++        {
++            var updated = await _userService.UpdateUserAsync(id, dto);
++            if (!updated) return NotFound("User not found.");
++            return Ok("User updated by admin.");
++        }
++
++        // Endpoint for Admins to get a list of all users
++        [Authorize(Roles = "Admin")] // Only Admins can access this
++        [HttpGet("all")] // Handles GET requests to "api/users/all"
++        public async Task<IActionResult> GetAllUsers()
++        {
++            // Get all users from the service
++            var users = await _userService.GetAllUsersAsync();
++
++            // Return the list of users without password hashes
++            return Ok(users.Select(u => new
++            {
++                u.UserID,
++                u.Name,
++                u.Email,
++                u.ContactNumber,
++                u.Role
++            }));
++        }
++
++        // Endpoint for Admins to delete a user
++        [Authorize(Roles = "Admin")] // Only Admins can access this
++        [HttpDelete("delete/{id}")] // Handles DELETE requests to "api/users/delete/{id}"
++        public async Task<IActionResult> DeleteUser(int id)
++        {
++            // Try to delete the user with the given ID
++            var deleted = await _userService.DeleteUserAsync(id);
++
++            // If deletion fails, return 404 Not Found
++            if (!deleted) return NotFound("User not found.");
++
++            // If successful, return 200 OK
++            return Ok("User deleted successfully.");
++        }
++        // Add these methods to your UsersController class
++
++        [HttpGet("details/{id}")]
++        [Authorize]
++        public async Task<IActionResult> GetUserDetails(int id)
++        {
++            if (!IsSelfOrAdmin(id)) return Forbid();
++            var user = await _userService.GetUserByIdAsync(id);
++            if (user == null) return NotFound("User not found.");
++
++            var userDetails = new
++            {
++                UserID = user.UserID,
++                Name = user.Name,
++                Email = user.Email,
++                ContactNumber = user.ContactNumber,
++                Role = user.Role
++            };
++
++            return Ok(userDetails);
++        }
++
++        [HttpPut("edit-details/{id}")]
++        [Authorize]
++        public async Task<IActionResult> EditUserDetails(int id, [FromBody] EditUserDetailsDto dto)
++        {
++            if (!IsSelfOrAdmin(id)) return Forbid();
++            if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.ContactNumber))
++            {
++                return BadRequest("Name and Contact Number are required.");
++            }
++
++            var updated = await _userService.UpdateUserDetailsAsync(id, dto.Name, dto.ContactNumber);
++            if (!updated) return NotFound("User not found.");
++
++            return Ok("User details updated successfully.");
++        }
++
++
++
++
++
++
++    }
++}
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/EditUserDetailsDto.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/EditUserDetailsDto.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/EditUserDetailsDto.cs	2025-07-20 12:04:47.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/EditUserDetailsDto.cs	2026-08-05 07:06:06.285971408 +0000
+@@ -1,8 +1,13 @@
+-﻿namespace EventManagementAPI.Models.DTOs
+-{
+-    public class EditUserDetailsDto
+-    {
+-        public string Name { get; set; }
+-        public string ContactNumber { get; set; }
+-    }
+-}
++﻿using System.ComponentModel.DataAnnotations;
++
++namespace EventManagementAPI.Models.DTOs
++{
++    public class EditUserDetailsDto
++    {
++        [Required, StringLength(100, MinimumLength = 2)]
++        public string Name { get; set; }
++
++        [Required, Phone, StringLength(20)]
++        public string ContactNumber { get; set; }
++    }
++}
+\ No newline at end of file
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserLoginDto.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserLoginDto.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserLoginDto.cs	2025-07-20 12:04:48.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserLoginDto.cs	2026-08-05 07:05:54.925970866 +0000
+@@ -1,8 +1,13 @@
+-﻿namespace EventManagementAPI.Models.DTOs
+-{
+-    public class UserLoginDto
+-    {
+-        public string Email { get; set; }
+-        public string Password { get; set; }
+-    }
++﻿using System.ComponentModel.DataAnnotations;
++
++namespace EventManagementAPI.Models.DTOs
++{
++    public class UserLoginDto
++    {
++        [Required, EmailAddress]
++        public string Email { get; set; }
++
++        [Required]
++        public string Password { get; set; }
++    }
+ }
+\ No newline at end of file
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserRegisterDto.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserRegisterDto.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserRegisterDto.cs	2025-07-20 12:04:48.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Models/DTOs/UserRegisterDto.cs	2026-08-05 07:05:54.925970866 +0000
+@@ -1,11 +1,21 @@
+-﻿namespace EventManagementAPI.Models.DTOs
+-{
+-    public class UserRegisterDto
+-    {
+-        public string Name { get; set; }
+-        public string Email { get; set; }
+-        public string Password { get; set; }
+-        public string ContactNumber { get; set; }
+-        public string Role { get; set; } // Optional: default to "User"
+-    }
++﻿using System.ComponentModel.DataAnnotations;
++
++namespace EventManagementAPI.Models.DTOs
++{
++    public class UserRegisterDto
++    {
++        [Required, StringLength(100, MinimumLength = 2)]
++        public string Name { get; set; }
++
++        [Required, EmailAddress, StringLength(256)]
++        public string Email { get; set; }
++
++        [Required, StringLength(128, MinimumLength = 8)]
++        public string Password { get; set; }
++
++        [Required, Phone, StringLength(20)]
++        public string ContactNumber { get; set; }
++
++        public string Role { get; set; } // Optional: default to "User"
++    }
+ }
+\ No newline at end of file
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/Program.cs ems/api/EventManagementAPI_sp/EventManagementAPI/Program.cs
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/Program.cs	2025-07-20 12:04:40.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/Program.cs	2026-08-05 07:05:43.637970328 +0000
+@@ -1,182 +1,196 @@
+-﻿using EventManagementAPI.Controllers;
+-
+-using EventManagementAPI.Data;
+-
+-using EventManagementAPI.Services;
+-
+-using Microsoft.AspNetCore.Authentication.JwtBearer;
+-
+-using Microsoft.EntityFrameworkCore;
+-
+-using Microsoft.IdentityModel.Tokens;
+-
+-using Microsoft.OpenApi.Models;
+-
+-using System.Text;
+-
+-var builder = WebApplication.CreateBuilder(args);
+-
+-// Add DbContext
+-
+-builder.Services.AddDbContext<UserDbContext>(options =>
+-
+-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+-
+-builder.Services.AddScoped<UserService>();
+-
+-builder.Services.AddScoped<CategoryServices>();
+-
+-builder.Services.AddScoped<FeedbackService>();
+-
+-builder.Services.AddScoped<EventService>();
+-
+-builder.Services.AddScoped<LocationService>();
+-
+-builder.Services.AddScoped<BookingService>();
+-
+-builder.Services.AddScoped<NotificationServices>();
+-builder.Services.AddScoped<ITicketService, TicketService>();
+-
+-
+-// Register services
+-
+-builder.Services.AddScoped<IUserService, UserService>();
+-
+-builder.Services.AddScoped<IEventService, EventService>();
+-
+-builder.Services.AddSingleton<TokenService>();
+-
+-// Add Controllers and Swagger
+-
+-builder.Services.AddControllers();
+-
+-builder.Services.AddEndpointsApiExplorer();
+-
+-builder.Services.AddCors(options =>
+-
+-{
+-
+-    options.AddPolicy("AllowAngularApp",
+-
+-        policy => policy.WithOrigins("http://localhost:4200") // your Angular app URL
+-
+-                        .AllowAnyHeader()
+-
+-                        .AllowAnyMethod());
+-
+-});
+-
+-
+-// ✅ Add Swagger JWT support
+-
+-builder.Services.AddSwaggerGen(options =>
+-
+-{
+-
+-    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+-
+-    {
+-
+-        Name = "Authorization",
+-
+-        Type = SecuritySchemeType.ApiKey,
+-
+-        Scheme = "Bearer",
+-
+-        BearerFormat = "JWT",
+-
+-        In = ParameterLocation.Header,
+-
+-        Description = "Enter 'Bearer' followed by your JWT token.\nExample: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+-
+-    });
+-
+-    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+-
+-    {
+-
+-        {
+-
+-            new OpenApiSecurityScheme
+-
+-            {
+-
+-                Reference = new OpenApiReference
+-
+-                {
+-
+-                    Type = ReferenceType.SecurityScheme,
+-
+-                    Id = "Bearer"
+-
+-                }
+-
+-            },
+-
+-            new string[] {}
+-
+-        }
+-
+-    });
+-
+-});
+-
+-// ✅ JWT Authentication
+-
+-var jwtKey = builder.Configuration["Jwt:Key"];
+-
+-var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+-
+-var jwtAudience = builder.Configuration["Jwt:Audience"];
+-
+-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+-
+-    .AddJwtBearer(options =>
+-
+-    {
+-
+-        options.TokenValidationParameters = new TokenValidationParameters
+-
+-        {
+-
+-            ValidateIssuer = true,
+-
+-            ValidateAudience = true,
+-
+-            ValidateLifetime = true,
+-
+-            ValidateIssuerSigningKey = true,
+-
+-            ValidIssuer = builder.Configuration["Jwt:Issuer"],
+-
+-            ValidAudience = builder.Configuration["Jwt:Audience"],
+-
+-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]))
+-
+-        };
+-
+-    });
+-
+-
+-builder.Services.AddAuthorization();
+-
+-var app = builder.Build();
+-
+-// ✅ Middleware order
+-
+-app.UseCors("AllowAngularApp");
+-
+-app.UseSwagger();
+-
+-app.UseSwaggerUI();
+-
+-app.UseRouting();
+-
+-app.UseAuthentication(); // Must come before UseAuthorization
+-
+-app.UseAuthorization();
+-
+-app.MapControllers();
+-
+-app.Run();
+-
++﻿using EventManagementAPI.Controllers;
++
++using EventManagementAPI.Data;
++
++using EventManagementAPI.Services;
++
++using Microsoft.AspNetCore.Authentication.JwtBearer;
++
++using Microsoft.EntityFrameworkCore;
++
++using Microsoft.IdentityModel.Tokens;
++
++using Microsoft.OpenApi.Models;
++
++using System.Text;
++
++var builder = WebApplication.CreateBuilder(args);
++
++// Add DbContext
++
++builder.Services.AddDbContext<UserDbContext>(options =>
++
++    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
++
++builder.Services.AddScoped<UserService>();
++
++builder.Services.AddScoped<CategoryServices>();
++
++builder.Services.AddScoped<FeedbackService>();
++
++builder.Services.AddScoped<EventService>();
++
++builder.Services.AddScoped<LocationService>();
++
++builder.Services.AddScoped<BookingService>();
++
++builder.Services.AddScoped<NotificationServices>();
++builder.Services.AddScoped<ITicketService, TicketService>();
++
++
++// Register services
++
++builder.Services.AddScoped<IUserService, UserService>();
++
++builder.Services.AddScoped<IEventService, EventService>();
++
++builder.Services.AddSingleton<TokenService>();
++
++// Add Controllers and Swagger
++
++builder.Services.AddControllers();
++
++builder.Services.AddEndpointsApiExplorer();
++
++builder.Services.AddCors(options =>
++
++{
++
++    options.AddPolicy("AllowAngularApp",
++
++        policy => policy.WithOrigins(builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
++
++                                     ?? new[] { "http://localhost:4200" })
++
++                        .AllowAnyHeader()
++
++                        .AllowAnyMethod());
++
++});
++
++
++// ✅ Add Swagger JWT support
++
++builder.Services.AddSwaggerGen(options =>
++
++{
++
++    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
++
++    {
++
++        Name = "Authorization",
++
++        Type = SecuritySchemeType.ApiKey,
++
++        Scheme = "Bearer",
++
++        BearerFormat = "JWT",
++
++        In = ParameterLocation.Header,
++
++        Description = "Enter 'Bearer' followed by your JWT token.\nExample: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
++
++    });
++
++    options.AddSecurityRequirement(new OpenApiSecurityRequirement
++
++    {
++
++        {
++
++            new OpenApiSecurityScheme
++
++            {
++
++                Reference = new OpenApiReference
++
++                {
++
++                    Type = ReferenceType.SecurityScheme,
++
++                    Id = "Bearer"
++
++                }
++
++            },
++
++            new string[] {}
++
++        }
++
++    });
++
++});
++
++// ✅ JWT Authentication
++
++var jwtKey = builder.Configuration["Jwt:Key"];
++
++if (string.IsNullOrWhiteSpace(jwtKey) || Encoding.UTF8.GetByteCount(jwtKey) < 32)
++
++    throw new InvalidOperationException("Jwt:Key is not configured or is shorter than 32 bytes. Set it via environment variable Jwt__Key or user-secrets.");
++
++var jwtIssuer = builder.Configuration["Jwt:Issuer"];
++
++var jwtAudience = builder.Configuration["Jwt:Audience"];
++
++builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
++
++    .AddJwtBearer(options =>
++
++    {
++
++        options.TokenValidationParameters = new TokenValidationParameters
++
++        {
++
++            ValidateIssuer = true,
++
++            ValidateAudience = true,
++
++            ValidateLifetime = true,
++
++            ValidateIssuerSigningKey = true,
++
++            ValidIssuer = builder.Configuration["Jwt:Issuer"],
++
++            ValidAudience = builder.Configuration["Jwt:Audience"],
++
++            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
++
++        };
++
++    });
++
++
++builder.Services.AddAuthorization();
++
++var app = builder.Build();
++
++// ✅ Middleware order
++
++app.UseCors("AllowAngularApp");
++
++if (app.Environment.IsDevelopment())
++
++{
++
++    app.UseSwagger();
++
++    app.UseSwaggerUI();
++
++}
++
++app.UseHttpsRedirection();
++
++app.UseRouting();
++
++app.UseAuthentication(); // Must come before UseAuthorization
++
++app.UseAuthorization();
++
++app.MapControllers();
++
++app.Run();
++
+diff -ruN '--exclude=obj' '--exclude=bin' '--exclude=node_modules' '--exclude=dist' '--exclude=.angular' orig/api/EventManagementAPI_sp/EventManagementAPI/appsettings.json ems/api/EventManagementAPI_sp/EventManagementAPI/appsettings.json
+--- orig/api/EventManagementAPI_sp/EventManagementAPI/appsettings.json	2025-07-20 12:10:22.000000000 +0000
++++ ems/api/EventManagementAPI_sp/EventManagementAPI/appsettings.json	2026-08-05 07:05:43.641970328 +0000
+@@ -1,18 +1,21 @@
+-{
+-  "ConnectionStrings": {
+-    "DefaultConnection": "Server=LTIN588581;Database=EventManagementDB;Trusted_Connection=True;TrustServerCertificate=True;"
+-  },
+-  "Jwt": {
+-    "Key": "ThisIsASecureKeyWithAtLeast32Characters!",
+-    "Issuer": "EventManagementAPI",
+-    "Audience": "EventUsers"
+-  },
+-
+-  "Logging": {
+-    "LogLevel": {
+-      "Default": "Information",
+-      "Microsoft.AspNetCore": "Warning"
+-    }
+-  },
+-  "AllowedHosts": "*"
+-}
++{
++  "ConnectionStrings": {
++    "DefaultConnection": ""
++  },
++  "Jwt": {
++    "Key": "",
++    "Issuer": "EventManagementAPI",
++    "Audience": "EventUsers"
++  },
++
++  "Logging": {
++    "LogLevel": {
++      "Default": "Information",
++      "Microsoft.AspNetCore": "Warning"
++    }
++  },
++  "Cors": {
++    "AllowedOrigins": [ "http://localhost:4200" ]
++  },
++  "AllowedHosts": "*"
++}
+diff -ruN orig/fe/ems-frontend/src/app/interceptors/auth.interceptor.ts ems/fe/ems-frontend/src/app/interceptors/auth.interceptor.ts
+--- orig/fe/ems-frontend/src/app/interceptors/auth.interceptor.ts	1970-01-01 00:00:00.000000000 +0000
++++ ems/fe/ems-frontend/src/app/interceptors/auth.interceptor.ts	2026-08-05 07:06:06.285971408 +0000
+@@ -0,0 +1,11 @@
++import { HttpInterceptorFn } from '@angular/common/http';
++import { inject } from '@angular/core';
++import { AuthService } from '../services/auth.service';
++
++export const authInterceptor: HttpInterceptorFn = (req, next) => {
++  const token = inject(AuthService).getToken();
++  if (!token) {
++    return next(req);
++  }
++  return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }));
++};
+diff -ruN orig/fe/ems-frontend/src/main.ts ems/fe/ems-frontend/src/main.ts
+--- orig/fe/ems-frontend/src/main.ts	2025-07-19 09:37:06.000000000 +0000
++++ ems/fe/ems-frontend/src/main.ts	2026-08-05 07:06:06.285971408 +0000
+@@ -1,17 +1,18 @@
+-// src/main.ts
+-import { bootstrapApplication } from '@angular/platform-browser';
+-import { provideRouter } from '@angular/router';
+-import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+-import { importProvidersFrom } from '@angular/core';
+-import { ReactiveFormsModule } from '@angular/forms';
+-
+-import { AppComponent } from './app/app.component';
+-import { routes } from './app/app.routes';
+-
+-bootstrapApplication(AppComponent, {
+-  providers: [
+-    provideRouter(routes),
+-    provideHttpClient(withInterceptorsFromDi()),
+-    importProvidersFrom(ReactiveFormsModule)
+-  ]
+-}).catch(err => console.error(err));
++// src/main.ts
++import { bootstrapApplication } from '@angular/platform-browser';
++import { provideRouter } from '@angular/router';
++import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from '@angular/common/http';
++import { importProvidersFrom } from '@angular/core';
++import { ReactiveFormsModule } from '@angular/forms';
++
++import { AppComponent } from './app/app.component';
++import { routes } from './app/app.routes';
++import { authInterceptor } from './app/interceptors/auth.interceptor';
++
++bootstrapApplication(AppComponent, {
++  providers: [
++    provideRouter(routes),
++    provideHttpClient(withInterceptors([authInterceptor]), withInterceptorsFromDi()),
++    importProvidersFrom(ReactiveFormsModule)
++  ]
++}).catch(err => console.error(err));
